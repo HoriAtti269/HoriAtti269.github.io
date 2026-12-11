@@ -27,13 +27,22 @@ jobs:
           FORRAS=https://csaladi-bevasarlo.firebaseapp.com
           mkdir -p __/auth __/firebase
           # A kiterjesztés nélküli oldalak .html-ként kellenek, mert a GitHub Pages csak így adja ki őket weboldalként
-          curl -fsSL "$FORRAS/__/auth/handler"        -o __/auth/handler.html
-          curl -fsSL "$FORRAS/__/auth/handler.js"     -o __/auth/handler.js
-          curl -fsSL "$FORRAS/__/auth/experiments.js" -o __/auth/experiments.js
-          curl -fsSL "$FORRAS/__/auth/iframe"         -o __/auth/iframe.html
-          curl -fsSL "$FORRAS/__/auth/iframe.js"      -o __/auth/iframe.js
-          curl -fsSL "$FORRAS/__/auth/links.js"       -o __/auth/links.js
-          curl -fsSL "$FORRAS/__/firebase/init.json"  -o __/firebase/init.json
+          # forrás -> cél; a "kell" jelűek nélkül nem megy a belépés, a többi csak ha a Firebase kiadja
+          letolt() { # $1 forrás, $2 cél, $3 kell/opcionalis
+            kod=$(curl -sSL -w '%{http_code}' -o "$2.uj" "$FORRAS/$1" || echo 000)
+            echo "$1 -> $kod"
+            if [ "$kod" = "200" ]; then mv "$2.uj" "$2"; else rm -f "$2.uj"; [ "$3" = "kell" ] && HIBA=1; fi
+            return 0
+          }
+          HIBA=0
+          letolt __/auth/handler        __/auth/handler.html    kell
+          letolt __/auth/handler.js     __/auth/handler.js      kell
+          letolt __/auth/experiments.js __/auth/experiments.js  kell
+          letolt __/auth/iframe         __/auth/iframe.html     kell
+          letolt __/auth/iframe.js      __/auth/iframe.js       kell
+          letolt __/auth/links.js       __/auth/links.js        opcionalis
+          letolt __/firebase/init.json  __/firebase/init.json   opcionalis
+          [ "$HIBA" = "0" ] || { echo "Hiányzik egy kötelező fájl"; exit 1; }
           ls -la __/auth __/firebase
       - name: Mentés, ha változott
         id: mentes
