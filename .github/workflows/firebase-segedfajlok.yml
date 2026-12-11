@@ -1,0 +1,55 @@
+# A Firebase belépési segédfájlok letöltése a saját domainünkre (horiatti269.github.io/__/auth/)
+# Miért kell: iPhone-on a főképernyőhöz adott app csak így tud Google-fiókkal belépni.
+# Leírás: https://firebase.google.com/docs/auth/web/redirect-best-practices (Option 4)
+# Fut: kézzel (Actions → Run workflow), ennek a fájlnak a módosításakor, és hetente frissít (a Firebase javításai miatt).
+name: Firebase segédfájlok
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/firebase-segedfajlok.yml']
+  schedule:
+    - cron: '17 3 * * 1'
+
+permissions:
+  contents: write
+  pages: write
+
+jobs:
+  letoltes:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Letöltés a Firebase-ről
+        run: |
+          set -euo pipefail
+          FORRAS=https://csaladi-bevasarlo.firebaseapp.com
+          mkdir -p __/auth __/firebase
+          # A kiterjesztés nélküli oldalak .html-ként kellenek, mert a GitHub Pages csak így adja ki őket weboldalként
+          curl -fsSL "$FORRAS/__/auth/handler"        -o __/auth/handler.html
+          curl -fsSL "$FORRAS/__/auth/handler.js"     -o __/auth/handler.js
+          curl -fsSL "$FORRAS/__/auth/experiments.js" -o __/auth/experiments.js
+          curl -fsSL "$FORRAS/__/auth/iframe"         -o __/auth/iframe.html
+          curl -fsSL "$FORRAS/__/auth/iframe.js"      -o __/auth/iframe.js
+          curl -fsSL "$FORRAS/__/auth/links.js"       -o __/auth/links.js
+          curl -fsSL "$FORRAS/__/firebase/init.json"  -o __/firebase/init.json
+          ls -la __/auth __/firebase
+      - name: Mentés, ha változott
+        id: mentes
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add __
+          if git diff --cached --quiet; then
+            echo "Nincs változás."; echo "valtozott=nem" >> "$GITHUB_OUTPUT"
+          else
+            git commit -m "Firebase segédfájlok frissítése" && git push; echo "valtozott=igen" >> "$GITHUB_OUTPUT"
+          fi
+      - name: GitHub Pages újraépítése
+        if: steps.mentes.outputs.valtozott == 'igen'
+        continue-on-error: true
+        run: |
+          curl -fsS -X POST -H "Authorization: Bearer ${{ secrets.GITHUB_TOKEN }}" \
+            -H "Accept: application/vnd.github+json" \
+            "https://api.github.com/repos/${{ github.repository }}/pages/builds" || echo "A Pages még nincs bekapcsolva."
